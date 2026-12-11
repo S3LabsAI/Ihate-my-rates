@@ -1,10 +1,9 @@
-<!-- shred:start (scroll-driven sliced-letter headlines; source in src/shred.html) -->
+<!-- shred:start (sliced-letter headlines, played once; source in src/shred.html) -->
 <style>
 html,body{overflow-x:clip}
-.shred-js [data-shred]:not(.shred-built),[data-shred].shred-on{-webkit-text-fill-color:transparent}
+.shred-js:not(.shred-go) h1,[data-shred].shred-wait,[data-shred].shred-on{-webkit-text-fill-color:transparent}
 [data-shred]{position:relative}
-.shred-layer{position:absolute;inset:0;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-text-fill-color:currentColor;display:none}
-.shred-on>.shred-layer{display:block}
+.shred-layer{position:absolute;inset:0;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-text-fill-color:currentColor;clip-path:inset(-100vh -4px)}
 .shred-c{position:absolute;white-space:pre;letter-spacing:0}
 .shred-s{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:50% 50%;backface-visibility:hidden}
 </style>
@@ -14,24 +13,27 @@ html,body{overflow-x:clip}
   if (reduce || !document.createRange) return;
   var root = document.documentElement;
   root.classList.add('shred-js');
-  // If anything below fails, never leave a headline invisible.
-  var failsafe = setTimeout(function(){ if (!items.length) root.classList.remove('shred-js'); }, 4000);
 
-  var items = [];           // {el, layer, slices[], cur, target, hero, w}
-  var t0 = 0;               // hero intro start time
-  var INTRO_MS = 1500;
+  var HERO_MS = 700;        // hero headline: once, on load
+  var SECTION_MS = 600;     // section headlines: once, when 20% of the heading is in view
+  var items = [];           // {el, hero, key, state: 'wait' | 'run' | 'done', dur, t0, layer, slices}
+  var played = {};          // headings that have already played, by key, so a re-render never replays one
   var raf = 0;
+
+  // If anything below fails, never leave a headline invisible.
+  var failsafe = setTimeout(go, 4000);
+  function go(){ clearTimeout(failsafe); root.classList.add('shred-go'); }
 
   function rand(seed){ var x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
   function clamp(v){ return v < 0 ? 0 : v > 1 ? 1 : v; }
   function ease(t){ return 1 - Math.pow(1 - t, 3); }
+  function find(el){ for (var i = 0; i < items.length; i++) if (items[i].el === el) return items[i]; return null; }
 
-  function build(el){
-    var old = find(el);
-    if (old) { if (old.layer.parentNode) old.layer.remove(); items.splice(items.indexOf(old), 1); }
-    el.classList.remove('shred-on');
-    var hr = el.getBoundingClientRect();
-    if (!hr.width) return;
+  // Cuts the heading's letters into horizontal slices. The layer is clipped to the
+  // heading's own box (see .shred-layer), so slices never cross into the next column.
+  function build(it){
+    var el = it.el, hr = el.getBoundingClientRect();
+    if (!hr.width) return false;
     var layer = document.createElement('span');
     layer.className = 'shred-layer';
     layer.setAttribute('aria-hidden', 'true');
@@ -44,17 +46,16 @@ html,body{overflow-x:clip}
         range.setStart(node, i); range.setEnd(node, i + 1);
         var r = range.getBoundingClientRect();
         if (!r.width || !r.height) continue;
-        chars.push({ ch: txt[i], x: r.left - hr.left, y: r.top - hr.top, w: r.width, h: r.height, color: color,
-                     upper: getComputedStyle(node.parentElement).textTransform === 'uppercase' });
+        chars.push({ ch: txt[i], x: r.left - hr.left, y: r.top - hr.top, w: r.width, h: r.height, color: color });
       }
     }
-    if (!chars.length) return;
-    var vw = root.clientWidth, slices = [], n = chars.length;
+    if (!chars.length) return false;
+    var travel = Math.min(hr.width, root.clientWidth), slices = [], n = chars.length;
     chars.forEach(function(c, ci){
       var cs = document.createElement('span');
       cs.className = 'shred-c';
       cs.style.cssText = 'left:' + c.x + 'px;top:' + c.y + 'px;width:' + c.w + 'px;height:' + c.h + 'px;line-height:' + c.h + 'px;color:' + c.color;
-      var k = Math.max(8, Math.min(20, Math.round(c.h / 7))), sh = c.h / k;
+      var k = Math.max(6, Math.min(14, Math.round(c.h / 10))), sh = c.h / k;
       for (var s = 0; s < k; s++) {
         var sl = document.createElement('span');
         sl.className = 'shred-s';
@@ -65,7 +66,7 @@ html,body{overflow-x:clip}
         var dir = ((s + ci) % 2) ? 1 : -1;
         slices.push({
           el: sl,
-          dx: dir * (0.5 + rand(seed) * 0.8) * vw,
+          dx: dir * (0.3 + rand(seed) * 0.5) * travel,
           delay: (ci / n) * 0.3 + rand(seed + 1) * 0.2,
           streak: 1.5 + rand(seed + 2) * 3.5
         });
@@ -74,35 +75,11 @@ html,body{overflow-x:clip}
       layer.appendChild(cs);
     });
     el.appendChild(layer);
-    el.classList.add('shred-built');
-    var it = { el: el, layer: layer, slices: slices, cur: -1, target: 0, hero: el.getAttribute('data-shred') === 'hero', w: hr.width };
-    items.push(it);
-    clearTimeout(failsafe);
-    if (it.hero && !t0) t0 = performance.now();
-    kick();
+    it.layer = layer; it.slices = slices;
+    return true;
   }
 
-  function find(el){ for (var i = 0; i < items.length; i++) if (items[i].el === el) return items[i]; return null; }
-
-  function targetFor(it, now){
-    var vh = window.innerHeight;
-    if (it.hero) {
-      var intro = clamp((now - t0) / INTRO_MS);
-      var out = 1 - clamp((window.scrollY - vh * 0.1) / (vh * 0.6));
-      return Math.min(intro, out);
-    }
-    var r = it.el.getBoundingClientRect();
-    var maxScroll = Math.max(0, root.scrollHeight - vh);
-    var lowest = r.top - (maxScroll - window.scrollY);       // top edge when the page is scrolled to the end
-    var end = Math.max(vh * 0.42, lowest + vh * 0.06);
-    var start = Math.max(vh * 0.97, end + vh * 0.35);
-    return clamp((start - r.top) / (start - end));
-  }
-
-  function paint(it){
-    var p = it.cur, done = p >= 0.9995;
-    it.el.classList.toggle('shred-on', !done);
-    if (done) return;
+  function paint(it, p){
     for (var i = 0; i < it.slices.length; i++) {
       var s = it.slices[i];
       var q = ease(clamp((p - s.delay) / 0.5)), inv = 1 - q;
@@ -111,48 +88,81 @@ html,body{overflow-x:clip}
     }
   }
 
+  function play(it){
+    if (it.state !== 'wait') return;
+    played[it.key] = true;
+    if (!build(it)) return finish(it);
+    it.state = 'run';
+    it.t0 = performance.now();
+    paint(it, 0);
+    it.el.classList.add('shred-on');
+    it.el.classList.remove('shred-wait');
+    kick();
+  }
+
+  // Shows the real heading text and drops the slices. A finished heading never runs again.
+  function finish(it){
+    it.state = 'done';
+    if (it.layer && it.layer.parentNode) it.layer.remove();
+    it.layer = it.slices = null;
+    it.el.classList.remove('shred-wait');
+    it.el.classList.remove('shred-on');
+    it.el.setAttribute('data-shred', 'done');
+    if (io) io.unobserve(it.el);
+  }
+
   function tick(now){
     raf = 0;
     var busy = false;
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
-      if (!it.layer.isConnected) { queueScan(); continue; }
-      it.target = targetFor(it, now);
-      var introRunning = it.hero && now - t0 < INTRO_MS;
-      var next = it.cur < 0 ? it.target : (introRunning ? it.target : it.cur + (it.target - it.cur) * 0.16);
-      if (Math.abs(next - it.target) < 0.0008) next = it.target;
-      if (next !== it.cur) { it.cur = next; paint(it); }
-      if (it.cur !== it.target || introRunning) busy = true;
+      if (it.state !== 'run') continue;
+      var p = it.layer.isConnected ? clamp((now - it.t0) / it.dur) : 1;
+      if (p >= 1) finish(it); else { paint(it, p); busy = true; }
     }
     if (busy) kick();
   }
   function kick(){ if (!raf) raf = requestAnimationFrame(tick); }
+
+  var io = window.IntersectionObserver ? new IntersectionObserver(function(entries){
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i], it = find(e.target);
+      if (!it || it.state !== 'wait') continue;
+      if (e.intersectionRatio >= 0.2) play(it);
+      else if (e.boundingClientRect.bottom < 0) finish(it);   // already scrolled past: show it whole
+    }
+  }, { threshold: 0.2 }) : null;
+
+  function register(el){
+    var hero = el.getAttribute('data-shred') === 'hero';
+    var key = hero ? 'h1' : el.textContent.trim().toLowerCase();
+    var it = { el: el, hero: hero, key: key, state: 'wait', dur: hero ? HERO_MS : SECTION_MS, t0: 0, layer: null, slices: null };
+    items.push(it);
+    if (played[key]) { finish(it); if (hero) go(); return; }
+    el.classList.add('shred-wait');
+    if (hero) { go(); play(it); }
+    else if (io) io.observe(el);
+    else finish(it);
+  }
 
   var scanTimer = 0;
   function queueScan(){ clearTimeout(scanTimer); scanTimer = setTimeout(scan, 60); }
   // The x-dc runtime drops unknown attributes, so the headlines are found by content and tagged here.
   var TARGETS = /^(cheap rate\.|how we\s*shop it\.|low price\.)/i;
   function tag(){
+    // Until the runtime has rendered, the body still holds the raw template (sc-if / sc-for). Wait for the real page.
+    if (document.querySelector('sc-if,sc-for')) return false;
     var h1 = document.querySelector('h1');
     if (h1 && !h1.hasAttribute('data-shred')) h1.setAttribute('data-shred', 'hero');
     var h2 = document.querySelectorAll('h2:not([data-shred])');
-    for (var i = 0; i < h2.length; i++) if (TARGETS.test(h2[i].textContent.trim())) h2[i].setAttribute('data-shred', 'scroll');
+    for (var i = 0; i < h2.length; i++) if (TARGETS.test(h2[i].textContent.trim())) h2[i].setAttribute('data-shred', 'once');
     return !!h1;
   }
   function scan(){
-    tag();
+    if (!tag()) return;
     var els = document.querySelectorAll('[data-shred]');
-    for (var i = 0; i < els.length; i++) {
-      var it = find(els[i]);
-      if (!it || !it.layer.isConnected) { build(els[i]); ro && ro.observe(els[i]); }
-    }
+    for (var i = 0; i < els.length; i++) if (!find(els[i])) register(els[i]);
   }
-  var ro = window.ResizeObserver ? new ResizeObserver(function(entries){
-    for (var i = 0; i < entries.length; i++) {
-      var it = find(entries[i].target);
-      if (it && Math.abs(entries[i].contentRect.width - it.w) > 0.5) { var c = it.cur; build(it.el); var nw = find(it.el); if (nw) { nw.cur = c; paint(nw); } }
-    }
-  }) : null;
 
   function start(){
     scan();
@@ -163,18 +173,22 @@ html,body{overflow-x:clip}
         queueScan(); return;
       }
     }).observe(document.body, { childList: true, subtree: true });
-    window.addEventListener('scroll', kick, { passive: true });
-    window.addEventListener('resize', function(){ items.slice().forEach(function(it){ var c = it.cur; build(it.el); var nw = find(it.el); if (nw) { nw.cur = c; paint(nw); } }); kick(); });
+    // Slice positions are measured once. If the layout changes mid-animation, snap to the real text.
+    window.addEventListener('resize', function(){ items.forEach(function(it){ if (it.state === 'run') finish(it); }); });
   }
-  var fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
-  var timeout = new Promise(function(r){ setTimeout(r, 2500); });
-  Promise.race([fontsReady, timeout]).then(function(){
-    var tries = 0;
-    (function wait(){
-      if ((document.body && tag()) || tries++ > 80) return start();
-      setTimeout(wait, 50);
-    })();
-  });
+
+  // Wait for the rendered headline, then for its font, so the letters are measured in Archivo.
+  var tries = 0;
+  (function wait(){
+    if (document.body && tag()) {
+      var fonts = document.fonts;
+      var loaded = fonts && fonts.load ? fonts.load('900 1em Archivo', 'I').then(function(){ return fonts.ready; }).catch(function(){}) : Promise.resolve();
+      var timeout = new Promise(function(r){ setTimeout(r, 1500); });
+      return Promise.race([loaded, timeout]).then(start);
+    }
+    if (tries++ > 80) return start();
+    setTimeout(wait, 50);
+  })();
 })();
 </script>
 <!-- shred:end -->

@@ -1,0 +1,46 @@
+<!-- motion:start (motion on the controls people touch; source in src/motion.html) -->
+<style>
+a,button{transition:background-color .12s ease-out,color .12s ease-out,border-color .12s ease-out,transform .08s ease-out,box-shadow .08s ease-out}
+/* Form buttons sit on a hard shadow and press 4px into it. */
+.press{box-shadow:4px 4px 0 #111}
+.press:active{transform:translate(4px,4px);box-shadow:0 0 0 #111}
+.press:disabled{box-shadow:none;transform:none}
+/* Links styled as buttons, and the scenario tabs, give a smaller press. */
+.tap:active{transform:translate(2px,2px)}
+/* A new form step slides in 18px: from the right going forward, from the left going back. */
+.step-r{animation:stepInR .2s ease-out both}
+.step-l{animation:stepInL .2s ease-out both}
+@keyframes stepInR{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes stepInL{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+/* FAQ answers ease open and shut. They stay in the DOM, hidden from everyone while shut. */
+.faq{display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s ease-out}
+.faq.open{grid-template-rows:1fr}
+.faq>div{min-height:0;overflow:hidden;visibility:hidden;transition:visibility 0s linear .22s}
+.faq.open>div{visibility:visible;transition-delay:0s}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>
+// Eases the quote card's height when a click changes the form step, so the card does not jump.
+(function(){
+  if (!Element.prototype.animate || !window.requestAnimationFrame) return;
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var anim = null;
+  // Capture phase: this runs before the click changes the step, so the card is measured at its old height.
+  // The new height is read on the next frame, after the step has rendered and before it is painted.
+  document.addEventListener('click', function(e){
+    var card = e.target && e.target.closest ? e.target.closest('.quote-card') : null;
+    if (!card || anim) return;
+    var was = card.getBoundingClientRect();
+    requestAnimationFrame(function(){
+      if (anim || !card.isConnected) return;
+      var now = card.getBoundingClientRect();
+      if (Math.abs(now.width - was.width) > 0.5 || Math.abs(now.height - was.height) < 2) return;
+      anim = card.animate(
+        [{ height: was.height + 'px', overflow: 'hidden' }, { height: now.height + 'px', overflow: 'hidden' }],
+        { duration: 200, easing: 'ease-out' });
+      anim.onfinish = anim.oncancel = function(){ anim = null; };
+    });
+  }, true);
+})();
+</script>
+<!-- motion:end -->
