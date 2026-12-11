@@ -55,7 +55,7 @@ html,body{overflow-x:clip}
       var cs = document.createElement('span');
       cs.className = 'shred-c';
       cs.style.cssText = 'left:' + c.x + 'px;top:' + c.y + 'px;width:' + c.w + 'px;height:' + c.h + 'px;line-height:' + c.h + 'px;color:' + c.color;
-      var k = Math.max(6, Math.min(14, Math.round(c.h / 10))), sh = c.h / k;
+      var k = Math.max(4, Math.min(6, Math.round(c.h / 24))), sh = c.h / k;
       for (var s = 0; s < k; s++) {
         var sl = document.createElement('span');
         sl.className = 'shred-s';
@@ -148,7 +148,7 @@ html,body{overflow-x:clip}
   var scanTimer = 0;
   function queueScan(){ clearTimeout(scanTimer); scanTimer = setTimeout(scan, 60); }
   // The x-dc runtime drops unknown attributes, so the headlines are found by content and tagged here.
-  var TARGETS = /^(cheap rate\.|how we\s*shop it\.|low price\.)/i;
+  var TARGETS = /^low price\./i;
   function tag(){
     // Until the runtime has rendered, the body still holds the raw template (sc-if / sc-for). Wait for the real page.
     if (document.querySelector('sc-if,sc-for')) return false;

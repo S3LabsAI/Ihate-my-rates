@@ -1,0 +1,79 @@
+<!-- layout:start (first-render reveal, responsive layout, link landings and control states; source in src/layout.html) -->
+<style>
+/* Keep the raw template out of sight until the runtime has rendered it. The script below adds .dc-ready. */
+html{background:#F2EFE8}
+html:not(.dc-ready) body{visibility:hidden}
+
+/* Anchor jumps stop below the sticky header (28px padding + the taller of logo and button + 3px rule). */
+html{scroll-padding-top:calc(31px + max(38px,clamp(36px,4.5vw,50px)))}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+#quote{scroll-margin-top:16px}
+
+/* Header and footer links get a 38px tap height. Under 600px the two section links give way so the header stays on one row. */
+.nav a:not(.tap),footer a{padding:12px 0}
+@media (max-width:599px){.nav a:not(.tap){display:none}}
+
+/* Hero. Two columns from 961px: the form card lines up with the top of the copy, so its top edge never moves between steps,
+   and "Get my quote" lands on the top of the page with the whole hero in view. */
+@media (min-width:961px){
+  #top{align-items:start!important}
+  #quote{scroll-margin-top:clamp(32px,6vw,72px)}
+}
+/* One column up to 960px: copy, then the form, then the trust row, with tighter spacing so the form sits higher. */
+.hero-chip{justify-self:start}
+@media (max-width:960px){
+  #top{gap:0!important;padding-top:20px!important}
+  .hero-copy{display:contents}
+  .hero-chip{margin-bottom:16px!important}
+  .hero-lede{margin-top:20px!important}
+  .hero-form{order:2;margin-top:28px}
+  .hero-trust{order:3;margin-top:40px!important}
+}
+@media (max-width:380px){.hero-chip{letter-spacing:.04em!important}}
+@media (max-width:420px){.type-btn{font-size:16px!important;padding:16px 12px!important}}
+
+/* Control states. One focus ring everywhere: ink on light sections, cream on dark ones. */
+html a:focus-visible,html button:focus-visible,html input:focus-visible{outline:3px solid #111;outline-offset:3px}
+html #value :focus-visible,html footer :focus-visible{outline-color:#F2EFE8}
+.quote-card h2:focus{outline:none}
+.press:disabled{background:#CFC9BC!important;color:#6b665e!important;cursor:not-allowed!important}
+.err{border-color:#C4270F!important}
+.msg{margin:10px 0 0;font:700 12px/1.3 'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:.04em;color:#C4270F}
+
+/* Premium slider: a square track like the progress bar and a square bordered thumb. The filled part is an inline gradient. */
+.range{-webkit-appearance:none;appearance:none;display:block;width:100%;height:32px;margin:10px 0 2px;cursor:pointer;border-radius:0}
+.range::-webkit-slider-runnable-track{height:32px;background:transparent}
+.range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:28px;height:28px;margin-top:2px;background:#FF3B1F;border:3px solid #111;border-radius:0}
+.range::-moz-range-track{height:6px;background:transparent}
+.range::-moz-range-thumb{width:22px;height:22px;background:#FF3B1F;border:3px solid #111;border-radius:0}
+
+/* Comparison section: every scenario's text sits in the same grid cell, so the section keeps the height of the tallest one. */
+.stack{display:grid}
+.stack>*{grid-area:1/1;min-width:0}
+</style>
+<script>
+(function(){
+  var root = document.documentElement;
+  // Reveal the page once the template has been rendered (no sc-if / sc-for left). Shown after 3 s whatever happens.
+  var shown = false;
+  function show(){ if (!shown) { shown = true; root.classList.add('dc-ready'); } }
+  function rendered(){ return !document.querySelector('sc-if,sc-for') && !!document.querySelector('h1'); }
+  (function poll(){ if (shown) return; if (rendered()) show(); else setTimeout(poll, 16); })();
+  setTimeout(show, 3000);
+
+  // When a click changes the form step, move keyboard focus to the new step's heading so it is not left on the page body.
+  document.addEventListener('click', function(e){
+    var card = e.target && e.target.closest ? e.target.closest('.quote-card') : null;
+    if (!card) return;
+    var h = card.querySelector('h2'), was = h ? h.textContent : '';
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){
+      if (!card.isConnected) return;
+      var now = card.querySelector('h2');
+      if (!now || now.textContent === was) return;
+      now.tabIndex = -1;
+      now.focus({ preventScroll: true });
+    }); });
+  }, true);
+})();
+</script>
+<!-- layout:end -->
