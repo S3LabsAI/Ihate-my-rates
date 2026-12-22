@@ -68,6 +68,8 @@ The page runs top to bottom:
 6. CTA band
 7. Footer with the disclaimer
 
+**One carrier.** The site sells Allstate only, so no line may promise several carriers, competing quotes or shopping around. `[AGENCY NAME]` in the footer disclaimer is a placeholder and must be filled before this goes to production.
+
 **The quote widget has no backend.** Validation is client-side only: a 5-digit ZIP, plus a name, an email matching `.+@.+\..+` and a phone with ≥10 digits. A field shows its error (red border and a `.msg` line) only after focus has left it (`seen` in the component state). "Submitting" only moves to step 4. Footer links (Privacy, Terms, Licensing, Contact) are `href="#"` placeholders.
 
 ## Design tokens (inline, keep consistent)
