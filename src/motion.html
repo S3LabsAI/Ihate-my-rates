@@ -1,22 +1,52 @@
 <!-- motion:start (motion on the controls people touch; source in src/motion.html) -->
 <style>
-a,button{transition:background-color .12s ease-out,color .12s ease-out,border-color .12s ease-out,transform .08s ease-out,box-shadow .08s ease-out}
+/* --glide is the one easing for things that move into place: a soft start and a long settle. */
+html{--glide:cubic-bezier(.33,.2,.2,1)}
+/* Colour changes ease over 220 ms. The press itself stays quick, so a tap still feels immediate. */
+a,button{transition:background-color .22s ease,color .22s ease,border-color .22s ease,transform .1s ease-out,box-shadow .1s ease-out}
 /* Form buttons sit on a hard shadow and press 4px into it. */
 .press{box-shadow:4px 4px 0 #111}
 .press:active{transform:translate(4px,4px);box-shadow:0 0 0 #111}
 .press:disabled{box-shadow:none;transform:none}
 /* Links styled as buttons, and the scenario tabs, give a smaller press. */
 .tap:active{transform:translate(2px,2px)}
-/* A new form step slides in 18px: from the right going forward, from the left going back. */
-.step-r{animation:stepInR .2s ease-out both}
-.step-l{animation:stepInL .2s ease-out both}
-@keyframes stepInR{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
-@keyframes stepInL{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+/* Arrows lean the way they point while the button is hovered. */
+.arr{display:inline-block;transition:transform .35s var(--glide)}
+/* Header section links and footer links draw an underline from the left. */
+.nav a:not(.tap),footer a{background:linear-gradient(currentColor,currentColor) no-repeat 0 calc(100% - 7px)/0 2px;transition:color .22s ease,background-size .4s var(--glide)}
+@media (hover:hover){
+  a:hover>.arr,button:hover>.arr{transform:translateX(5px)}
+  button:hover>.arr.back{transform:translateX(-5px)}
+  .nav a:not(.tap):hover,footer a:hover{background-size:100% 2px}
+}
+/* A new form step slides in 28px: from the right going forward, from the left going back. */
+.step-r{animation:stepInR .42s var(--glide) both}
+.step-l{animation:stepInL .42s var(--glide) both}
+@keyframes stepInR{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes stepInL{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+/* Thank-you step: the tile settles, then the check draws itself. */
+.done-check{animation:tileIn .5s var(--glide) .1s backwards}
+.done-check path{stroke-dasharray:16;animation:drawCheck .6s var(--glide) .45s backwards}
+@keyframes tileIn{from{opacity:0;transform:scale(.8)}}
+@keyframes drawCheck{from{stroke-dashoffset:16}}
 /* FAQ answers ease open and shut. They stay in the DOM, hidden from everyone while shut. */
-.faq{display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s ease-out}
+.faq{display:grid;grid-template-rows:0fr;transition:grid-template-rows .42s var(--glide)}
 .faq.open{grid-template-rows:1fr}
-.faq>div{min-height:0;overflow:hidden;visibility:hidden;transition:visibility 0s linear .22s}
-.faq.open>div{visibility:visible;transition-delay:0s}
+.faq>div{min-height:0;overflow:hidden;visibility:hidden;opacity:0;transition:opacity .25s ease,visibility 0s linear .42s}
+.faq.open>div{visibility:visible;opacity:1;transition:opacity .4s ease .1s,visibility 0s}
+/* The FAQ plus turns into a minus. */
+.pm{position:relative;width:18px;height:28px}
+.pm::before,.pm::after{content:"";position:absolute;left:0;right:0;top:12px;height:4px;background:#FF3B1F;transition:transform .42s var(--glide)}
+.pm::after{transform:rotate(90deg)}
+.pm.open::before{transform:rotate(180deg)}
+.pm.open::after{transform:rotate(180deg)}
+/* Scenario tabs: one button per scenario that changes colour, so the change can ease and focus stays on the tab. */
+.tab{border:2px solid #3a3a3a;background:transparent;color:#F2EFE8}
+.tab:hover{border-color:#F2EFE8}
+.tab.on{border-color:#FF3B1F;background:#FF3B1F;color:#111}
+/* Scenario text: the old one fades out first, then the new one rises 8px into place. */
+.stack>.off{opacity:0;transform:translateY(8px);transition:opacity .15s ease-out,transform 0s linear .15s,visibility 0s linear .15s}
+.stack>.on{transition:opacity .45s ease .15s,transform .45s var(--glide) .15s,visibility 0s linear .15s}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <script>
@@ -37,7 +67,7 @@ a,button{transition:background-color .12s ease-out,color .12s ease-out,border-co
       if (Math.abs(now.width - was.width) > 0.5 || Math.abs(now.height - was.height) < 2) return;
       anim = card.animate(
         [{ height: was.height + 'px', overflow: 'hidden' }, { height: now.height + 'px', overflow: 'hidden' }],
-        { duration: 200, easing: 'ease-out' });
+        { duration: 420, easing: 'cubic-bezier(.33,.2,.2,1)' });
       anim.onfinish = anim.oncancel = function(){ anim = null; };
     });
   }, true);
