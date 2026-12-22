@@ -1,0 +1,91 @@
+<!-- reveal:start (content that eases into view, each piece once; source in src/reveal.html) -->
+<style>
+/* Hooks set in the template:
+     .rv        a block that rises 24px and fades in
+     .rv-head   a section headline whose .ln lines slide up one after another
+     .rv-rule   a row whose bottom rule draws from the left while its content rises
+   The script marks each one data-rv="wait" and then "in". Anything it has not marked is simply visible,
+   so nothing can stay hidden if the script does not run. */
+.ln{display:block}
+[data-rv="wait"].rv{opacity:0}
+[data-rv="in"].rv{animation:rvRise .9s var(--glide) var(--d,0ms) backwards}
+@keyframes rvRise{from{opacity:0;transform:translateY(24px)}}
+
+[data-rv].rv-head .ln{clip-path:inset(-.08em -.1em -.06em)}
+.rv-head .ln>span{display:block}
+[data-rv="wait"].rv-head .ln>span{transform:translateY(112%)}
+[data-rv="in"].rv-head .ln>span{animation:rvLine 1.1s var(--glide) var(--d,0ms) backwards}
+[data-rv="in"].rv-head .ln+.ln>span{animation-delay:calc(var(--d,0ms) + 180ms)}
+@keyframes rvLine{from{transform:translateY(112%)}}
+
+.rv-rule{position:relative}
+[data-rv].rv-rule{border-bottom-color:transparent!important}
+[data-rv].rv-rule::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:3px;background:#111;transform-origin:0 50%}
+[data-rv="wait"].rv-rule::after{transform:scaleX(0)}
+[data-rv="wait"].rv-rule>*{opacity:0}
+[data-rv="in"].rv-rule::after{animation:rvDraw 1.2s var(--glide) var(--d,0ms) backwards}
+[data-rv="in"].rv-rule>*{animation:rvRise .9s var(--glide) var(--d,0ms) backwards}
+[data-rv="in"].rv-rule>:nth-child(2){animation-delay:calc(var(--d,0ms) + 110ms)}
+[data-rv="in"].rv-rule>:nth-child(3){animation-delay:calc(var(--d,0ms) + 220ms)}
+@keyframes rvDraw{from{transform:scaleX(0)}}
+
+/* Hero: the supporting copy follows the headline in, the checks draw, and the form's black slab slides out from under it.
+   The form is usable from the first frame, and the hero paragraph (.hero-lede) is painted from the first frame too: it only
+   glides, never fades, because it is the page's largest contentful paint and a fade would add over a second to that. */
+.rv-js:not(.rv-go) .hero-lede{transform:translateY(16px)}
+.rv-go.rv-js .hero-lede{animation:rvGlide 1.1s var(--glide) backwards}
+@keyframes rvGlide{from{transform:translateY(16px)}}
+.rv-js:not(.rv-go) .rv-hero{opacity:0}
+.rv-go.rv-js .rv-hero{animation:rvRise .9s var(--glide) var(--d,0ms) backwards}
+.hero-trust{--d:700ms}
+.hero-trust path{stroke-dasharray:16}
+.rv-go.rv-js .hero-trust path{animation:drawCheck .7s var(--glide) 1.1s backwards}
+.rv-go.rv-js .hero-trust>:nth-child(2) path{animation-delay:1.3s}
+.rv-go.rv-js .hero-trust>:nth-child(3) path{animation-delay:1.5s}
+.rv-js:not(.rv-go) .slab{transform:none!important}
+.rv-go.rv-js .slab{animation:rvSlab .9s var(--glide) .3s backwards}
+@keyframes rvSlab{from{transform:none}}
+</style>
+<script>
+(function(){
+  if (!window.IntersectionObserver || !window.MutationObserver) return;
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var root = document.documentElement, STAGGER = 130;
+  root.classList.add('rv-js');
+  // The hero is never held back for more than 3 s, whatever happens below.
+  setTimeout(function(){ root.classList.add('rv-go'); }, 3000);
+
+  function reveal(el, delay){
+    io.unobserve(el);
+    el.style.setProperty('--d', delay + 'ms');
+    el.setAttribute('data-rv', 'in');
+    // The two out-of-pocket figures (.rv-fig0, .rv-fig1) tell the component to roll them up from $0 as they arrive.
+    var fig = /\brv-fig(\d)/.exec(el.className);
+    if (fig) window.dispatchEvent(new CustomEvent('ihmr:figure', { detail: { i: +fig[1], delay: delay } }));
+  }
+  // Blocks that come into view together arrive one after another, in page order.
+  var io = new IntersectionObserver(function(entries){
+    var n = 0;
+    entries.forEach(function(e){
+      if (e.isIntersecting) reveal(e.target, Math.min(n++, 4) * STAGGER);
+      else if (e.boundingClientRect.bottom < 0) { io.unobserve(e.target); e.target.removeAttribute('data-rv'); }  // already scrolled past
+    });
+  }, { rootMargin: '0px 0px -12% 0px' });
+
+  // Runs in the same task that makes the page visible (.dc-ready, see layout.html), so nothing flashes first.
+  var mo = new MutationObserver(init);
+  mo.observe(root, { attributes: true, attributeFilter: ['class'] });
+  function init(){
+    if (!root.classList.contains('dc-ready')) return;
+    mo.disconnect();
+    root.classList.add('rv-go');
+    if (document.querySelector('sc-if,sc-for')) return;
+    document.querySelectorAll('.rv,.rv-head,.rv-rule').forEach(function(el){
+      el.setAttribute('data-rv', 'wait');
+      io.observe(el);
+    });
+  }
+  init();
+})();
+</script>
+<!-- reveal:end -->
